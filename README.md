@@ -81,6 +81,48 @@ In an emergency, unlocking a phone and opening an application may take time. Thi
 - Flash Magic — LPC2148 programming
 - Serial terminal — modem AT-command testing
 
+## System Block Diagram
+
+The diagram below shows the main hardware units and how they interface with the LPC2148 controller.
+
+```mermaid
+flowchart TB
+    POWER[Power Supply]
+    subgraph INPUTS[Input and User Interface]
+        SW2[SW2 - SOS Switch]
+        SW1[SW1 - Menu Switch]
+        KP[4x4 Matrix Keypad]
+    end
+    subgraph CONTROLLER[Main Controller]
+        MCU[LPC2148 ARM7 Microcontroller]
+    end
+    subgraph PERIPHERALS[Connected Peripherals]
+        LCD[16x2 LCD]
+        RTC[RTC Module]
+        EEPROM[AT24C256 EEPROM]
+        MODEM[SIMCom A7670C 4G Modem]
+    end
+    CONTACTS[Saved Emergency Contacts]
+    NETWORK[Cellular Network]
+    MAP[Network Location / Map Link]
+
+    POWER --> MCU
+    POWER --> MODEM
+    SW2 -->|EINT2 / P0.7| MCU
+    SW1 -->|EINT3 / P0.9| MCU
+    KP -->|GPIO P1.16-P1.23| MCU
+    MCU -->|GPIO P0.4-P0.6 and P0.16-P0.23| LCD
+    MCU <-->|I2C P0.2 / P0.3| EEPROM
+    MCU <-->|RTC interface| RTC
+    MCU <-->|UART0 P0.0 / P0.1| MODEM
+    MODEM <-->|SMS and voice calls| NETWORK
+    NETWORK --> MAP
+    MODEM -->|SOS SMS / status| CONTACTS
+    CONTACTS -->|STOP / STATUS SMS| MODEM
+```
+
+**Signal summary:** SW2 and SW1 provide the SOS and menu events; the keypad is used for PIN and configuration entry; the LCD displays system feedback; I²C connects the EEPROM; UART0 connects the GSM modem. The modem uses the cellular network for messaging, calls and network-based location.
+
 ## Pin Mapping
 
 | Function | LPC2148 pin | Direction / Use |
