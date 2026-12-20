@@ -6,7 +6,7 @@
 #include "types.h"
 
 /* Factory default PRIMARY number (10 digits, +91 is added by gsm.c) */
-#define DEFAULT_PRIMARY_NUMBER        "9502072838"
+#define DEFAULT_PRIMARY_NUMBER        "9*********"
 
 /* Gap between the SOS update messages, in seconds.
    If your specification says 30..60 s only, set SETTINGS_INTERVAL_MAX_S to 60. */
