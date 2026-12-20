@@ -33,7 +33,7 @@
           <bCustSvd>0</bCustSvd>
           <UseEnv>0</UseEnv>
           <BinPath></BinPath>
-          <IncludePath>.\\Header_Files</IncludePath>
+          <IncludePath>.\Header_Files</IncludePath>
           <LibPath></LibPath>
           <RegisterFilePath>Philips\</RegisterFilePath>
           <DBRegisterFilePath>Philips\</DBRegisterFilePath>
@@ -362,7 +362,7 @@
               <MiscControls></MiscControls>
               <Define></Define>
               <Undefine></Undefine>
-              <IncludePath></IncludePath>
+              <IncludePath>.\Header_Files</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -379,7 +379,7 @@
               <MiscControls></MiscControls>
               <Define></Define>
               <Undefine></Undefine>
-              <IncludePath></IncludePath>
+              <IncludePath>.\Header_Files</IncludePath>
             </VariousControls>
           </Aads>
           <LDads>
@@ -413,82 +413,82 @@
             <File>
               <FileName>project_file.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\project_file.c</FilePath>
+              <FilePath>.\C_Files\project_file.c</FilePath>
             </File>
             <File>
               <FileName>lcd.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\lcd.c</FilePath>
+              <FilePath>.\C_Files\lcd.c</FilePath>
             </File>
             <File>
               <FileName>eint.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\eint.c</FilePath>
+              <FilePath>.\C_Files\eint.c</FilePath>
             </File>
             <File>
               <FileName>delay.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\delay.c</FilePath>
+              <FilePath>.\C_Files\delay.c</FilePath>
             </File>
             <File>
               <FileName>eeprom.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\eeprom.c</FilePath>
+              <FilePath>.\C_Files\eeprom.c</FilePath>
             </File>
             <File>
               <FileName>i2c_eeprom.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\i2c_eeprom.c</FilePath>
+              <FilePath>.\C_Files\i2c_eeprom.c</FilePath>
             </File>
             <File>
               <FileName>rtc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\rtc.c</FilePath>
+              <FilePath>.\C_Files\rtc.c</FilePath>
             </File>
             <File>
               <FileName>kpm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\kpm.c</FilePath>
+              <FilePath>.\C_Files\kpm.c</FilePath>
             </File>
             <File>
               <FileName>i2c.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\i2c.c</FilePath>
+              <FilePath>.\C_Files\i2c.c</FilePath>
             </File>
             <File>
               <FileName>number_menu.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\number_menu.c</FilePath>
+              <FilePath>.\C_Files\number_menu.c</FilePath>
             </File>
             <File>
               <FileName>rtc_menu.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\rtc_menu.c</FilePath>
+              <FilePath>.\C_Files\rtc_menu.c</FilePath>
             </File>
             <File>
               <FileName>menu.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\menu.c</FilePath>
+              <FilePath>.\C_Files\menu.c</FilePath>
             </File>
             <File>
               <FileName>uart.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\uart.c</FilePath>
+              <FilePath>.\C_Files\uart.c</FilePath>
             </File>
             <File>
               <FileName>gsm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\gsm.c</FilePath>
+              <FilePath>.\C_Files\gsm.c</FilePath>
             </File>
             <File>
               <FileName>sos.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\sos.c</FilePath>
+              <FilePath>.\C_Files\sos.c</FilePath>
             </File>
             <File>
               <FileName>settings.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\settings.c</FilePath>
+              <FilePath>.\C_Files\settings.c</FilePath>
             </File>
           </Files>
         </Group>
