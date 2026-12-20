@@ -1,0 +1,575 @@
+# 🚨 Intelligent Women's Safety System with One-Touch SOS, Network-Based Location Alerts and Remote Cancellation
+
+![Platform](https://img.shields.io/badge/Platform-LPC2148%20(ARM7)-blue)
+![Modem](https://img.shields.io/badge/Modem-SIMCom%20A7670C-orange)
+![Language](https://img.shields.io/badge/Language-Embedded%20C-orange)
+![IDE](https://img.shields.io/badge/IDE-Keil%20%C2%B5Vision-green)
+![Status](https://img.shields.io/badge/Status-Educational%20Prototype-brightgreen)
+
+A dedicated, smartphone-independent emergency alert device built on the LPC2148 (ARM7) microcontroller and a SIMCom A7670C 4G modem. Hold one switch and the device sends an SOS SMS with a time stamp and a map link to the saved contacts, then calls them. It keeps sending updates until a contact replies with a stop code.
+
+> **Important:** this is an educational embedded-systems prototype. It is not a certified personal-safety product and cannot guarantee that help arrives.
+
+## 🚀 Project at a Glance
+
+| | |
+|---|---|
+| **What it does** | Hold SW2 → SMS with location link → call → repeat updates → stop by SMS code or local PIN |
+| **Brain** | LPC2148 (ARM7TDMI-S) with on-chip RTC |
+| **Communication** | SIMCom A7670C 4G modem over UART0 (SMS, voice call, network location) |
+| **Input** | SOS switch (SW2), menu switch (SW1), 4x4 keypad |
+| **Output** | 16x2 LCD |
+| **Storage** | AT24C256 I²C EEPROM (contact numbers, message gap) |
+| **Language / Tools** | Embedded C, Keil µVision, Flash Magic |
+
+## 🎬 Demo at a Glance
+
+![SOS demo sequence](Output_Photos/demo_sequence.jpg)
+
+*Photos and a phone screenshot from the working prototype: hold SW2, the device checks the network, sends the SMS to the primary number and keeps the SOS active. The contact receives the alert with a Google Maps link, replies `STOP <code>`, and the device answers `SOS STOPPED`.*
+
+## 📑 Table of Contents
+
+1. [Abstract](#-abstract)
+2. [Problem Statement](#-problem-statement)
+3. [Aim and Objectives](#-aim-and-objectives)
+4. [Features](#-features)
+5. [Block Diagram](#-block-diagram)
+6. [Hardware Requirements](#-hardware-requirements)
+7. [Software Requirements](#-software-requirements)
+8. [Pin Mapping](#-pin-mapping)
+9. [Circuit Connections](#-circuit-connections)
+10. [Getting Started](#-getting-started)
+11. [Firmware Architecture](#-firmware-architecture)
+12. [Project Workflow](#-project-workflow)
+13. [Output Gallery](#-output-gallery)
+14. [Menu System and Keypad](#-menu-system-and-keypad)
+15. [SMS, Call and Location](#-sms-call-and-location)
+16. [EEPROM Memory Map](#-eeprom-memory-map)
+17. [Test Checklist](#-test-checklist)
+18. [Troubleshooting](#-troubleshooting)
+19. [Project Structure](#-project-structure)
+20. [Technical Specifications](#-technical-specifications)
+21. [Applications and Advantages](#-applications-and-advantages)
+22. [Known Limitations](#-known-limitations)
+23. [Future Enhancements](#-future-enhancements)
+24. [Abbreviations](#-abbreviations)
+25. [Author](#-author)
+
+## 📖 Abstract
+
+In a threatening situation, unlocking a phone and opening a safety app can be hard. This project uses a dedicated switch instead. Holding SW2 starts an SOS session: the LPC2148 asks the A7670C modem for an approximate network location, sends an SMS containing the RTC time stamp and a Google Maps link to the saved contacts, and then places a voice call to attract attention. While the SOS is active, update messages are sent at a configurable gap (30 to 600 s, default 45 s).
+
+A contact can stop the SOS by replying `STOP <code>` with the 6-digit code that came in the alert, or ask for the current position with `STATUS <code>`. Locally, the SOS can be cancelled by holding SW2 for 5 seconds and entering the admin PIN. SW1 opens a PIN-protected menu to set the contact numbers, the RTC and the message gap. The numbers and the gap are kept in an AT24C256 EEPROM.
+
+## 📋 Problem Statement
+
+A single emergency SMS can be missed, may have no useful location and gives contacts no way to follow what happens next. Remote cancellation without checking who sent it is also a safety risk. A practical prototype needs a dedicated trigger, configurable contacts, repeating alerts, an attention call and secure handling of incoming commands.
+
+| Existing system | Proposed system |
+|---|---|
+| Smartphone app that must be unlocked and opened | One dedicated switch, held for 1.5 s |
+| One alert, no follow-up | Update SMS repeated until stopped |
+| Location often missing | Map link from the network location, or a clear "UNAVAILABLE" |
+| Contacts cannot reply | Contacts can stop the SOS or request status with a code |
+| Fixed contacts in the app | Numbers and message gap changed from a PIN-protected menu |
+
+## 🎯 Aim and Objectives
+
+**Aim:** a low-cost, smartphone-independent emergency terminal with one-touch SOS, repeating location alerts and authenticated cancellation.
+
+- Start an SOS with a debounced, deliberate hold of SW2
+- Send an SMS with session code, RTC time, date and a map link
+- Call the primary contact (and the secondary if the primary does not answer)
+- Repeat update SMS at a configurable gap until the SOS is stopped
+- Accept `STOP` and `STATUS` SMS only from saved numbers with the right code
+- Allow local cancel only with a long hold plus the admin PIN
+- Keep contacts and settings in a non-volatile EEPROM
+- Show the state and errors on the LCD
+
+## ✨ Features
+
+| Feature | Description |
+|---|---|
+| One-touch SOS | Hold SW2 for 1.5 s; a short tap does nothing |
+| Alert SMS | Session code, time, date and `https://maps.google.com/?q=<lat>,<lon>` |
+| Attention call | Primary first, secondary if not answered |
+| Repeating updates | Every 45 s by default, set from the menu (30 to 600 s) |
+| Remote stop and status | `STOP <code>` and `STATUS <code>` from saved numbers only |
+| Local cancel | Hold SW2 for 5 s, then enter the PIN |
+| Protected menu | PIN, 3 attempts, 30 s lock-out |
+| Saved settings | Primary and secondary numbers and message gap in the EEPROM |
+| Start-up checks | LCD shows the GSM and EEPROM check results |
+| Interrupt driven | EINT2 (SOS), EINT3 (menu) and UART0 receive |
+
+## 🧩 Block Diagram
+
+![Block diagram](Output_Photos/block_diagram.png)
+
+## 🔧 Hardware Requirements
+
+| Component | Notes | Qty |
+|---|---|---|
+| LPC2148 development board | ARM7TDMI-S, on-chip RTC, 12 MHz crystal | 1 |
+| SIMCom A7670C 4G module | With SIM (SMS and voice enabled) and antenna | 1 |
+| AT24C256 EEPROM | I²C, address `0x50` | 1 |
+| 16x2 LCD | HD44780 compatible, 8-bit mode | 1 |
+| 4x4 matrix keypad | PIN, numbers, RTC and message gap entry | 1 |
+| Push buttons | SW1 (menu) and SW2 (SOS) | 2 |
+| Power supply for the modem | About 3.4 to 4.2 V and 2 A peak for calls | 1 |
+| Level shifting | If the modem UART is not 3.3 V | As needed |
+| Pull-up resistors | About 4.7 kΩ on SDA and SCL | 2 |
+| Potentiometer | LCD contrast | 1 |
+
+## 💻 Software Requirements
+
+| Tool | Purpose |
+|---|---|
+| Keil µVision (MDK-ARM) | Build the firmware |
+| Flash Magic | Program the LPC2148 over the serial port |
+| Serial terminal | Test the modem with AT commands (for example `AT+CLBS=1`) |
+
+## 📌 Pin Mapping
+
+| Function | LPC2148 pin | Direction |
+|---|---|---|
+| Modem RXD ← TXD0 / Modem TXD → RXD0 | P0.0 / P0.1 | Out / In |
+| EEPROM SCL / SDA | P0.2 / P0.3 | I²C |
+| LCD RW / RS / EN | P0.4 / P0.5 / P0.6 | Out |
+| SW2, SOS (EINT2) | P0.7 | In |
+| SW1, menu (EINT3) | P0.9 | In |
+| LCD D0 - D7 | P0.16 - P0.23 | Out |
+| Keypad rows R0 - R3 | P1.16 - P1.19 | Out |
+| Keypad columns C0 - C3 | P1.20 - P1.23 | In |
+
+## 🔌 Circuit Connections
+
+### 1. Modem
+
+| LPC2148 | A7670C |
+|---|---|
+| P0.0 (TXD0) | RXD |
+| P0.1 (RXD0) | TXD |
+| GND | GND (join the grounds) |
+| – | Own supply (about 2 A peak), SIM and antenna fitted |
+
+### 2. EEPROM and switches
+
+| From | To |
+|---|---|
+| P0.2 / P0.3 | SCL / SDA, each with a pull-up to 3.3 V |
+| EEPROM A0, A1, A2 | GND (address `0x50`) |
+| EEPROM WP | GND (writes allowed) |
+| P0.7 | SW2 to GND |
+| P0.9 | SW1 to GND |
+
+### 3. LCD and keypad
+
+| LPC2148 | Connected to |
+|---|---|
+| P0.16 - P0.23 | LCD D0 - D7 |
+| P0.5 / P0.4 / P0.6 | LCD RS / RW / EN |
+| P1.16 - P1.19 | Keypad rows 0 - 3 |
+| P1.20 - P1.23 | Keypad columns 0 - 3 |
+
+## 🏁 Getting Started
+
+### Step 1: Get the code
+
+```
+git clone https://github.com/Sarma-Doranala/Intelligent-Women-s-Safety-System-with-SOS-Network-Based-Location-Alerts-and-Remote-Cancellation.git
+```
+
+Or download the repository as a ZIP from the green **Code** button on GitHub and unzip it.
+
+### Step 2: Build and flash
+
+1. In Keil µVision open `GSM project.uvproj` (target LPC2148 / LPC21xx).
+2. The project builds these files: `Startup.s`, `project_file.c`, `lcd.c`, `eint.c`, `delay.c`, `eeprom.c`, `i2c_eeprom.c`, `rtc.c`, `kpm.c`, `i2c.c`, `number_menu.c`, `rtc_menu.c`, `menu.c`, `uart.c`, `gsm.c`, `sos.c` and `settings.c`.
+3. Build with **Create HEX File** enabled.
+4. Put the board in ISP mode and flash the HEX file with Flash Magic.
+
+### Step 3: Change the project settings if needed
+
+| Setting | File | Default |
+|---|---|---|
+| Admin PIN | `menu.c` (`ADMIN_PIN`) | `1234` |
+| Country code added to numbers | `gsm.h` (`GSM_COUNTRY_CODE`) | `+91` |
+| SOS hold time | `project_file.c` (`SOS_HOLD_MS`) | 1500 ms |
+| Local cancel hold | `sos.h` (`SOS_CANCEL_HOLD_MS`) | 5000 ms |
+| Call ring time | `sos.h` (`SOS_CALL_RING_MS`) | 20000 ms |
+| Message gap limits | `settings.h` | 30 to 600 s, default 45 s |
+| Default primary number (first run) | `settings.h` (`DEFAULT_PRIMARY_NUMBER`) | set your own number |
+
+### Step 4: First use
+
+| # | What to do | What you should see |
+|---|---|---|
+| 1 | Power on the modem first, wait 10 to 15 s, then the board | `GSM INIT...`, `GSM READY`, `EEPROM CHECK / FOUND OK`, then the clock |
+| 2 | Press SW1, enter the PIN, press `#` | `ACCESS GRANTED`, then the main menu |
+| 3 | Choose `1` (NUMBER), then `1` (PRIMARY), type 10 digits, press `#` | `PRIMARY / UPDATED` |
+| 4 | Repeat with `2` for the secondary number | `SECONDARY / UPDATED` |
+| 5 | Choose `2` (RTC) and set time, day and date | Clock shows the new time |
+| 6 | Hold SW2 for about 1.5 s | `HOLD SW2 FOR SOS`, `RELEASE SW2`, then `SOS ACTIVE` |
+| 7 | On the contact's phone, reply `STOP <code>` | `SOS STOPPED` |
+
+## 🧱 Firmware Architecture
+
+| Module | Files | Responsibility |
+|---|---|---|
+| Main loop | `project_file.c` | Start-up, `HandleSOS()`, menu entry, calls `SOS_Task()` |
+| Interrupts | `eint.c`, `eint.h` | `eint2_isr()` (SOS) and `eint3_isr()` (menu) only set flags |
+| SOS session | `sos.c`, `sos.h` | Session code, alert and update SMS, calls, incoming `STOP` / `STATUS`, local cancel |
+| Modem | `gsm.c`, `gsm.h` | AT commands: init, network check, SMS, call, location, read and delete SMS |
+| UART | `uart.c`, `uart.h`, `uart_defines.h` | UART0 with receive interrupt and 256-byte ring buffer |
+| Menu | `menu.c`, `menu.h` | PIN check, number and digit entry, configuration menu |
+| Contact numbers | `number_menu.c`, `number_menu.h` | Enter, verify, store and view numbers |
+| Settings | `settings.c`, `settings.h` | Message gap and first-run defaults in the EEPROM |
+| RTC | `rtc.c`, `rtc_menu.c` | Time, day and date set-up and read |
+| EEPROM / I²C | `i2c.c`, `i2c_eeprom.c` | Byte, page and sequential access with ACK polling |
+| Keypad and LCD | `kpm.c`, `lcd.c` | Debounced key scan, 16x2 LCD driver |
+
+Interrupt priorities (VIC): slot 0 = EINT2 (SOS), slot 1 = EINT3 (menu), slot 2 = UART0 receive.
+
+## 🔄 Project Workflow
+
+### 1. Start-up
+
+```mermaid
+flowchart TD
+    A["Power on"] --> B["Init LCD, keypad, I2C, RTC, UART0, interrupts"]
+    B --> C["Settings_Init: EEPROM defaults on first run"]
+    C --> D["SYSTEM READY"]
+    D --> E["GSM_Init: GSM READY or GSM NOT FOUND"]
+    E --> F["EEPROM check: FOUND OK, NOT FOUND or WRITE FAILED"]
+    F --> G["Main loop: clock on LCD"]
+    G --> H{"SW2 flag?"}
+    H -- yes --> I["HandleSOS"]
+    G --> J{"SW1 flag?"}
+    J -- yes --> K["PIN, then menu"]
+    G --> L["SOS_Task"]
+```
+
+### 2. SW2 press to SOS start
+
+```mermaid
+flowchart TD
+    A["SW2 pressed"] --> B["eint2_isr sets sos_flag"]
+    B --> C["HandleSOS: debounce 30 ms"]
+    C -->|bounce| X1["return"]
+    C --> D{"Held 1.5 s?"}
+    D -->|no| X2["return: short tap"]
+    D -->|yes| E["Wait for release"]
+    E --> F["SOS_Start: read numbers from EEPROM"]
+    F -->|none saved| X3["NO NUMBER SET"]
+    F --> G["New 6-digit code, SOS ACTIVATED"]
+    G --> H["SOS_Task runs every loop pass"]
+```
+
+### 3. SOS session
+
+```mermaid
+flowchart TD
+    A["SOS_Task"] --> B["SOS_CheckLocalCancel"]
+    B --> C["SOS_ProcessIncoming: STOP or STATUS"]
+    C --> D{"First alert pending?"}
+    D -->|yes| E["Network check, location, SMS, call"]
+    D -->|no| F{"Gap elapsed?"}
+    F -->|yes| G["Location, update SMS"]
+    F -->|no| H["Refresh LCD"]
+    E --> H
+    G --> H
+```
+
+### 4. Stopping an SOS
+
+```mermaid
+flowchart LR
+    subgraph SMS["Stop by SMS"]
+    S1["SMS arrives"] --> S2["Sender is a saved number?"]
+    S2 --> S3["STOP and correct code?"]
+    S3 --> S4["SOS_Stop, reply SOS STOPPED"]
+    end
+    subgraph LOCAL["Stop locally"]
+    L1["Hold SW2 5 s"] --> L2["Enter PIN"]
+    L2 --> L3["SOS CANCELLED SMS, SOS_Stop"]
+    end
+```
+
+## 📸 Output Gallery
+
+The LCD pictures are photographs of the running prototype. The number menu, the number entry and the message-gap menu are frames from the demo video; the typed phone digits in those two entry pictures are blurred on purpose.
+
+### Hardware
+
+| **Development board with the LCD during modem start-up** | **External 4x4 keypad used for PIN and number entry** |
+|:---:|:---:|
+| ![Development board with the LCD during modem start-up](Output_Photos/hw_01_board_overview.jpg) | ![External 4x4 keypad used for PIN and number entry](Output_Photos/hw_02_keypad_connected.jpg) |
+
+| **Board with the GSM module (top right) while an SOS is active** |   |
+|:---:|:---:|
+| ![Board with the GSM module (top right) while an SOS is active](Output_Photos/hw_03_sos_running.jpg) |   |
+
+### 1. Start-up
+
+The start-up screens appear in this order after power-on.
+
+| **1.1 Settings and peripherals ready** | **1.2 Modem check started** |
+|:---:|:---:|
+| ![1.1 Settings and peripherals ready](Output_Photos/lcd_01_system_ready.jpg) | ![1.2 Modem check started](Output_Photos/lcd_02_gsm_init.jpg) |
+
+| **1.3 Modem answered** | **1.4 EEPROM found and writable** |
+|:---:|:---:|
+| ![1.3 Modem answered](Output_Photos/lcd_03_gsm_ready.jpg) | ![1.4 EEPROM found and writable](Output_Photos/lcd_04_eeprom_check.jpg) |
+
+| **1.5 Standby: RTC time and date** |   |
+|:---:|:---:|
+| ![1.5 Standby: RTC time and date](Output_Photos/lcd_05_clock.jpg) |   |
+
+### 2. Protected menu (SW1)
+
+| **2.1 PIN entry: digits shown as * (newest digit visible for 1 s)** | **2.2 PIN accepted** |
+|:---:|:---:|
+| ![2.1 PIN entry: digits shown as * (newest digit visible for 1 s)](Output_Photos/lcd_06_enter_password.jpg) | ![2.2 PIN accepted](Output_Photos/lcd_07_access_granted.jpg) |
+
+| **2.3 Main menu: number, RTC, message gap, exit** | **2.4 Number menu: primary, secondary, view, return** |
+|:---:|:---:|
+| ![2.3 Main menu: number, RTC, message gap, exit](Output_Photos/lcd_08_main_menu.jpg) | ![2.4 Number menu: primary, secondary, view, return](Output_Photos/lcd_09_number_menu.jpg) |
+
+| **2.5 Primary number entry** | **2.6 Secondary number entry** |
+|:---:|:---:|
+| ![2.5 Primary number entry](Output_Photos/lcd_10_primary_number.jpg) | ![2.6 Secondary number entry](Output_Photos/lcd_11_secondary_number.jpg) |
+
+| **2.7 RTC menu: time, day, date** | **2.8 Time menu: hour, minute, second** |
+|:---:|:---:|
+| ![2.7 RTC menu: time, day, date](Output_Photos/lcd_12_rtc_menu.jpg) | ![2.8 Time menu: hour, minute, second](Output_Photos/lcd_13_time_menu.jpg) |
+
+| **2.9 Message gap menu: change, view** |   |
+|:---:|:---:|
+| ![2.9 Message gap menu: change, view](Output_Photos/lcd_14_msg_gap_menu.jpg) |   |
+
+### 3. SOS (SW2)
+
+| **3.1 SW2 pressed: keep holding for 1.5 s** | **3.2 SOS started: network check** |
+|:---:|:---:|
+| ![3.1 SW2 pressed: keep holding for 1.5 s](Output_Photos/lcd_15_hold_sw2_for_sos.jpg) | ![3.2 SOS started: network check](Output_Photos/lcd_16_network_check.jpg) |
+
+| **3.3 Sending the SMS to the primary number** | **3.4 SOS active: time and update counter** |
+|:---:|:---:|
+| ![3.3 Sending the SMS to the primary number](Output_Photos/lcd_17_sms_primary.jpg) | ![3.4 SOS active: time and update counter](Output_Photos/lcd_18_sos_active.jpg) |
+
+### 4. What the contact receives
+
+![SOS SMS on the contact's phone](Output_Photos/phone_sos_sms.jpg)
+
+*The contact's phone: the alert with the session ID, time, date and map link, the reply `STOP 551679`, and the answer `SOS STOPPED. ID:551679`.*
+
+## 🔢 Menu System and Keypad
+
+| | Column 0 | Column 1 | Column 2 | Column 3 |
+|---|---|---|---|---|
+| **Row 0** | 1 | 2 | 3 | / |
+| **Row 1** | 4 | 5 | 6 | `*` |
+| **Row 2** | 7 | 8 | 9 | - |
+| **Row 3** | C | 0 | `#` | + |
+
+`#` confirms an entry (only when all digits are typed) and `*` deletes the last digit. The other keys are not used.
+
+| Menu | Choices | Notes |
+|---|---|---|
+| **SW1 → PIN** | `ENTER PASSWORD` | 4 digits, shown as `*` (the newest digit stays visible for 1 s); 3 wrong tries give a 30 s lock-out |
+| **Main menu** | `1.NUMBER 2.RTC / 3.MSG GAP 4.EXIT` | |
+| **1. NUMBER** | `1.PRIMARY 2.SEC / 3.VIEW 4.RETURN` | 10 digits, `#` saves, read back and verified, then `PRIMARY / UPDATED` |
+| **2. RTC** | `1.TIME 2.DAY / 3.DATE 4.EXIT` | Time: hour, minute, second. Digits stay visible while typing |
+| **3. MSG GAP** | `1.CHANGE 2.VIEW / 3.RETURN` | Seconds between update SMS, 30 to 600 |
+
+The SW1 menu is blocked while an SOS is active.
+
+## 📡 SMS, Call and Location
+
+### Messages sent
+
+| When | Text (example) |
+|---|---|
+| First alert | `SOS ALERT! HELP NEEDED. ID:482731 TIME:12:42:05 14/12/2026 LOC: https://maps.google.com/?q=17.385044,78.486671. REPLY STOP 482731 TO STOP.` |
+| Update | `SOS UPDATE #2. ID:482731 TIME:12:43:35 14/12/2026 LOC: ... REPLY STOP 482731 TO STOP.` |
+| No position | `... LOCATION: UNAVAILABLE ...` |
+| Old position | `... LOC: https://maps.google.com/?q=... (LAST KNOWN)` |
+| After `STOP` | `SOS STOPPED. ID:482731` |
+| Local cancel | `SOS CANCELLED BY USER. ID:482731` |
+
+### Commands a contact can send
+
+| SMS | Result |
+|---|---|
+| `STOP 482731` | Stops the SOS and replies `SOS STOPPED` |
+| `STATUS 482731` | Replies with the update count, time and the latest map link (limited to one reply every 10 s) |
+| Wrong code, or a number that is not saved | Ignored; the SOS continues |
+
+### How the modem is used
+
+| Step | AT command |
+|---|---|
+| Detect modem | `AT` (tries 115200 baud, then 9600) |
+| Set up | `ATE0`, `AT+CMGF=1`, `AT+CPMS`, `AT+CNMI=2,1,0,0,0`, `AT+CMGD=1,4` |
+| Network | `AT+CEREG?` and `AT+CREG?` |
+| Location | `AT+CLBS=1` → `+CLBS: 0,<lat>,<lon>,<acc>` |
+| Send SMS | `AT+CMGS="+91..."`, text, Ctrl-Z |
+| Call | `ATD+91...;`, then `ATH` |
+| Read command SMS | `AT+CMGR=<n>`, then `AT+CMGD=<n>` |
+
+The primary number gets the SMS first; the secondary only gets it if the primary fails. The call goes to the primary, and to the secondary if the primary does not answer.
+
+## 💾 EEPROM Memory Map
+
+| Address | Size | Contents |
+|---|---|---|
+| `0x0000` | 11 bytes | Primary number (10 digits + end mark) |
+| `0x0010` | 11 bytes | Secondary number |
+| `0x0020` | 4 bytes | Settings block: marker `0xA5`, message gap (2 bytes), checksum |
+| `0x7FF0` | 1 byte | Spare byte used only by the start-up write test |
+
+Writes use ACK polling instead of a fixed delay, and the numbers are read back and compared before `UPDATED` is shown.
+
+## ✅ Test Checklist
+
+The LCD photos, the demo video and the phone screenshot cover the items marked "Seen". Items marked "To test" still need to be checked and recorded on the hardware.
+
+| ID | Condition | Expected result | Status |
+|---|---|---|---|
+| T01 | SW1 in standby | PIN menu opens, no SOS | Seen (photos) |
+| T02 | Change the RTC | Clock shows the new time | Menu seen; to test the time after a power cycle |
+| T03 | Change the primary number, power-cycle | Number is restored from the EEPROM | To test |
+| T04 | Short tap on SW2 | No SOS | To test |
+| T05 | Hold SW2 | Alert SMS with the map link, then the call | SMS with map link seen on the phone; call to test |
+| T06 | 45 s passes | Update SMS | To test |
+| T07 | `STOP <code>` from a saved number | Updates stop, `SOS STOPPED` reply | Seen (phone screenshot) |
+| T08 | Unknown sender or wrong code | Ignored, SOS continues | To test |
+| T09 | `STATUS <code>` while active | Status reply with the map link, SOS continues | To test |
+| T10 | Location not available | `LOCATION: UNAVAILABLE` or `(LAST KNOWN)` | To test |
+| T11 | No network | Retries, error on LCD | To test |
+| T12 | SW1 during an SOS | Menu blocked | To test |
+| T13 | Local cancel with the PIN | `SOS CANCELLED` SMS, stops | To test |
+
+## 🚑 Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| `GSM NOT FOUND` | TX/RX crossed, common ground, modem supply, modem boot time (wait 10 to 15 s), PWRKEY if the board has one |
+| `NO NETWORK` | SIM, antenna, signal |
+| SMS or call fails but the modem is found | SIM balance and SMS or voice service |
+| `LOCATION: UNAVAILABLE` | Test `AT+CLBS=1` in a terminal. The reply must be `+CLBS: 0,<lat>,<lon>,<acc>`; check the network and IMEI settings |
+| `EEPROM CHECK / NOT FOUND` | SDA/SCL wiring, pull-ups, power, A0-A2 to GND |
+| `EEPROM CHECK / WRITE FAILED` | WP pin is high: tie it to GND |
+| `EEPROM ERROR` after saving a number | Same causes as `WRITE FAILED` |
+| SOS does not start | Hold SW2 for the full 1.5 s; check that a primary or secondary number is saved |
+| Modem resets during a call | Supply cannot deliver the current peak |
+| LCD blank | Contrast potentiometer and power |
+
+## 📁 Project Structure
+
+```
+├── README.md
+├── Output_Photos/             block diagram, LCD photos, phone screenshot
+├── GSM project.uvproj         Keil project
+├── Startup.s
+├── project_file.c             main(), HandleSOS(), start-up checks
+├── sos.c, sos.h               SOS session
+├── gsm.c, gsm.h               A7670C AT commands
+├── uart.c, uart.h, uart_defines.h
+├── eint.c, eint.h             SW1 and SW2 interrupts
+├── menu.c, menu.h             PIN and configuration menu
+├── number_menu.c, number_menu.h
+├── settings.c, settings.h     message gap and defaults
+├── rtc.c, rtc.h, rtc_menu.c, rtc_menu.h
+├── i2c.c, i2c.h, i2c_defines.h
+├── i2c_eeprom.c, i2c_eeprom.h
+├── eeprom.c, eeprom.h
+├── kpm.c, kpm.h               keypad
+├── lcd.c, lcd.h               LCD
+├── delay.c, delay.h, defines.h, types.h
+└── display_memu.c, display_memu.h   older display code, not part of the build
+```
+
+## 🔍 Technical Specifications
+
+| Parameter | Value |
+|---|---|
+| Microcontroller | LPC2148 (ARM7TDMI-S) |
+| Core and peripheral clock | 60 MHz and 15 MHz (12 MHz crystal, PLL ×5) |
+| UART0 | 8N1, 115200 baud (falls back to 9600), receive interrupt, 256-byte ring buffer |
+| I²C | 100 kHz, AT24C256 at `0x50` |
+| Interrupts | EINT2 (VIC slot 0), EINT3 (VIC slot 1), UART0 (VIC slot 2) |
+| Timer0 | Free running; seeds the session code |
+| SOS hold / local cancel hold | 1.5 s / 5 s |
+| Call ring time | 20 s; an answered call is held for 10 s, then ended |
+| Message gap | 30 to 600 s, default 45 s |
+| First-alert tries | 3 |
+| Session code | 6 digits |
+
+## 🏢 Applications and Advantages
+
+- Student embedded-systems safety demonstrator
+- Personal emergency-assistance prototype for travel and commuting
+- Campus safety training and emergency communication demonstrations
+- Lone-worker alert concept (needs further validation)
+
+**Advantages**
+
+- Dedicated switch, no phone to unlock
+- Works with only a SIM, no smartphone or GPS receiver
+- Repeated updates and an attention call
+- Remote stop is protected by a session code and saved numbers
+- Contacts and message gap can be changed without reflashing
+
+## 🚧 Known Limitations
+
+- The location comes from the cellular network. It is approximate and can be unavailable or out of date.
+- The `AT+CLBS` reply format must be checked on the actual module and firmware.
+- An SMS accepted by the modem is not proof that it was delivered or read.
+- Sending SMS and making calls wait on the modem for up to about a minute, during which the keypad and incoming SMS are paused.
+- The admin PIN is fixed in the source code (`1234`).
+- The session code is made from a timer value and the RTC; this is enough for a demo but not strong security.
+- An active SOS is not saved, so a reset or power cut ends it.
+- The RTC needs backup power to keep the time through a power failure.
+- The modem needs its own supply that can handle call current peaks.
+- SMS charges, network coverage and antenna placement decide how well it works.
+- This is not a certified life-safety product and cannot guarantee a response.
+
+## 🚀 Future Enhancements
+
+- GNSS location where the modem variant supports it
+- Event log in the EEPROM (session, start and stop times, location status)
+- CRC and duplicate copies for the EEPROM records
+- Salted PIN storage and first-time provisioning without a default PIN
+- Non-blocking modem state machine
+- Buzzer and LED feedback, silent mode, duress option
+- Battery monitoring and low-battery alert
+- Wearable enclosure and waterproofing
+- Backend dashboard with acknowledgement-based escalation
+
+## 🔑 Abbreviations
+
+| Term | Full form |
+|---|---|
+| SOS | Emergency distress signal |
+| SMS | Short Message Service |
+| LBS | Location-Based Service |
+| LTE | Long-Term Evolution |
+| RTC | Real-Time Clock |
+| UART | Universal Asynchronous Receiver Transmitter |
+| I²C | Inter-Integrated Circuit |
+| EEPROM | Electrically Erasable Programmable Read-Only Memory |
+| EINT | External Interrupt |
+| VIC | Vectored Interrupt Controller |
+| ISR | Interrupt Service Routine |
+| GPIO | General Purpose Input/Output |
+| LCD | Liquid Crystal Display |
+| PIN | Personal Identification Number |
+| URC | Unsolicited Result Code |
+| WP | Write Protect |
+
+## 👤 Author
+
+**Sarma Doranala**  
+GitHub: [@Sarma-Doranala](https://github.com/Sarma-Doranala)
