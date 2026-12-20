@@ -374,32 +374,56 @@ When the photographs are uploaded, embed them here using relative Markdown paths
 
 ## Project Structure
 
-The following is the expected module organization described for the firmware. Confirm filenames against the actual repository checkout.
+The source code is organized by file type. Each module remains a separate file so the firmware stays modular and easy to maintain.
 
 ```text
 .
-├── README.md
+├── C_Files/
+│   ├── project_file.c
+│   ├── gsm.c
+│   ├── sos.c
+│   ├── uart.c
+│   ├── eint.c
+│   ├── i2c.c
+│   ├── i2c_eeprom.c
+│   ├── eeprom.c
+│   ├── lcd.c
+│   ├── kpm.c
+│   ├── menu.c
+│   ├── number_menu.c
+│   ├── rtc.c
+│   ├── rtc_menu.c
+│   ├── settings.c
+│   ├── delay.c
+│   └── display_memu.c
+├── Header_Files/
+│   ├── defines.h
+│   ├── types.h
+│   ├── gsm.h
+│   ├── sos.h
+│   ├── uart.h
+│   ├── uart_defines.h
+│   ├── eint.h
+│   ├── i2c.h
+│   ├── i2c_defines.h
+│   ├── i2c_eeprom.h
+│   ├── eeprom.h
+│   ├── lcd.h
+│   ├── kpm.h
+│   ├── menu.h
+│   ├── number_menu.h
+│   ├── rtc.h
+│   ├── rtc_menu.h
+│   ├── settings.h
+│   ├── delay.h
+│   └── display_memu.h
 ├── Output_Photos/
 ├── GSM project.uvproj
 ├── Startup.s
-├── project_file.c
-├── sos.c / sos.h
-├── gsm.c / gsm.h
-├── uart.c / uart.h / uart_defines.h
-├── eint.c / eint.h
-├── menu.c / menu.h
-├── number_menu.c / number_menu.h
-├── settings.c / settings.h
-├── rtc.c / rtc.h
-├── rtc_menu.c / rtc_menu.h
-├── i2c.c / i2c.h / i2c_defines.h
-├── i2c_eeprom.c / i2c_eeprom.h
-├── eeprom.c / eeprom.h
-├── kpm.c / kpm.h
-├── lcd.c / lcd.h
-├── delay.c / delay.h
-└── defines.h / types.h
+└── README.md
 ```
+
+**Keil project note:** The project file has been updated to point to source files inside `C_Files/` and to add `Header_Files/` to the C include search path. Open the updated `GSM project.uvproj` after cloning.
 
 ## Technical Specifications
 
