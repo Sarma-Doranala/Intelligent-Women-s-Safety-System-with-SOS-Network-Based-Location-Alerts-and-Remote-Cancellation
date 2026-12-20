@@ -355,6 +355,23 @@ Record the actual hardware result for each test before describing it as passed.
 | Modem resets during call | Use a separate supply capable of handling current peaks |
 | LCD is blank | Check LCD power, contrast potentiometer and data/control wiring |
 
+## Output Photos
+
+The `Output_Photos/` directory is reserved for actual hardware and LCD output photographs. Keep the original firmware files in the repository root unchanged.
+
+| Folder | Suggested contents |
+|---|---|
+| `Output_Photos/System_Initialization/` | Power-on, GSM initialization and EEPROM status |
+| `Output_Photos/LCD_Menu/` | Main menu, PIN entry and keypad screens |
+| `Output_Photos/RTC_Display/` | Time, day and date screens |
+| `Output_Photos/SOS_Alerts/` | SOS status, SMS alert and remote cancellation confirmation |
+
+When the photographs are uploaded, embed them here using relative Markdown paths, for example:
+
+```markdown
+![System initialization](Output_Photos/System_Initialization/initialization.jpg)
+```
+
 ## Project Structure
 
 The following is the expected module organization described for the firmware. Confirm filenames against the actual repository checkout.
